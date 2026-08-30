@@ -140,11 +140,52 @@ class Grammar:
 
     def first_of_sequence(self, symbols: tuple[str, ...]) -> set[str]:
         """Calcule FIRST para uma sequência de zero ou mais símbolos."""
-        raise NotImplementedError("implemente FIRST de uma sequência")
+        if len(symbols) == 0:
+            return {EPSILON}
+
+        res = set()
+
+        for symbol in symbols:
+            if symbol not in self.nonterminals:
+                res.add(symbol)
+                break               # se terminal, o que está à direita não importa para first
+    
+            first_symbol = self.first[symbol]
+            for fir in first_symbol:
+                if fir != EPSILON:
+                    res.add(fir)    # adicionando os elementos de first de um não-terminal
+    
+            if EPSILON not in first_symbol:
+                break               # se não anulável, o que está à direita não importa
+        
+        # else para um for significa que não houve break, portanto todos símbolos são anuláveis
+        else:
+            res.add(EPSILON)
+
+        return res
 
     def build_first(self) -> None:
         """Preencha self.first por iteração até um ponto fixo."""
-        raise NotImplementedError("implemente FIRST")
+        finished = False
+
+        # criando as listas para cada não-terminal
+        for nont in self.nonterminals:
+            self.first[nont] = set()
+
+
+        # append the values
+        while not finished:
+            finished = True
+            for nont in self.nonterminals:      # para cada não-terminal
+                prods = self._by_lhs[nont]
+                for p in prods:                     # para cada produção de cada não-terminal
+                    set_first = self.first_of_sequence(p.rhs)
+
+                    # se houver um tentativa de adicionar um novo elemento a qualquer first, faremos o loop outra vez
+                    for fir in set_first:
+                        if fir not in self.first[nont]:
+                            self.first[nont].add(fir)
+                            finished = False
 
     def build_follow(self) -> None:
         """Preencha self.follow; FIRST deve ter sido calculado antes."""
