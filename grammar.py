@@ -161,7 +161,55 @@ class Grammar:
 
     def eliminate_direct_left_recursion(self, nonterminal: str) -> bool:
         """Elimine a recursão direta de um não terminal, se existir."""
-        raise NotImplementedError("implemente a remoção de recursão direta")
+        hasRecursion = False
+
+        # identificando recursão direta à esquerda
+        for prod in self.productions_for(nonterminal):
+            if len(prod.rhs) > 0 and prod.lhs == prod.rhs[0]:
+                hasRecursion = True
+                break
+                # Não podemos pegar Alphas e Betas daqui pois não necessariamente a primeira produção é recursiva,
+                # mas precisamos de todas as produções quando se é recursivo
+
+        # aplicaremos a regra para modificar as produções
+        if hasRecursion:
+            Alpha = []
+            Beta = []
+            new_lhs = self._fresh_nonterminal(nonterminal)
+
+            for prod in self.productions_for(nonterminal):
+                if len(prod.rhs) > 0 and prod.rhs[0] == nonterminal:
+                    Alpha.append(prod.rhs[1:])
+                else:
+                    Beta.append(prod.rhs)
+
+            i = 0
+            for b in Beta:
+                Beta[i] = b + (new_lhs,)
+                i+=1
+
+            i = 0
+            for a in Alpha:
+                Alpha[i] = a + (new_lhs,)
+                i += 1
+            Alpha.append(())
+
+            prods = []
+            new_prods = []
+
+            for b in Beta:
+                prods.append(Production(nonterminal, b))
+            for a in Alpha:
+                new_prods.append(Production(new_lhs, a))
+
+
+            pos = self.nonterminals.index(nonterminal)
+            self.nonterminals.insert(pos+1, new_lhs)    # adicionando o novo não-terminal à lista
+
+            self._by_lhs[nonterminal] = prods           # adicionando produções de A
+            self._by_lhs[new_lhs] = new_prods           # adicionando produções de A'
+
+        return hasRecursion
 
     def eliminate_all_direct_left_recursion(self) -> None:
         for nonterminal in list(self.nonterminals):
